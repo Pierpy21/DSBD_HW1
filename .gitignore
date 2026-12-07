@@ -1,6 +1,17 @@
-.env
+# Ambienti virtuali Python
+.venv/
+venv/
+
+# File temporanei e cache Python
 __pycache__/
 *.pyc
-.venv/
 .pytest_cache/
+
+# Segreti locali e database di test
+.env
+*.db
+*.sqlite3
+
+# Sistema operativo e editor
 .DS_Store
+.vscode/
