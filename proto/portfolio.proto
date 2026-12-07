@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package portfolio;
+
+service Portfolio {
+  rpc ApplyOrder(ApplyOrderRequest) returns (ApplyOrderReply);
+}
+
+message ApplyOrderRequest {
+  string order_id   = 1;   // chiave di idempotenza: un ordine modifica il portafoglio al massimo una volta
+  string email      = 2;
+  string symbol     = 3;
+  string side       = 4;   // "BUY" o "SELL"
+  int32  quantity   = 5;
+  string price      = 6;   // prezzo letto da market-data, stringa decimale
+  string price_date = 7;   // data del prezzo, YYYY-MM-DD
+}
+
+message ApplyOrderReply {
+  string status         = 1;   // "APPLIED"
+  string executed_price = 2;   // prezzo effettivamente usato
+  string price_date     = 3;
+}
