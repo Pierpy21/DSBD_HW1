@@ -1,15 +1,17 @@
-# The base image: Debian with Python 3.11
 FROM python:3.11-slim
 
-# The directory where the next instructions and the service run
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
 WORKDIR /app
 
-# The list of packages, then the packages
-COPY requirements.txt .
-RUN pip install -r requirements.txt
+COPY portfolio/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
-# The code of the service
-COPY app/ app/
+COPY proto/ proto/
+RUN python -m grpc_tools.protoc -I proto --python_out=. --grpc_python_out=. proto/portfolio.proto
+COPY portfolio/app/ app/
 
-# The process that the container starts
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8002"]
+# REST on 8004, gRPC on 50051
+EXPOSE 8004 50051
+
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8004"]

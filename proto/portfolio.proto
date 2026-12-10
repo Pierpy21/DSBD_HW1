@@ -7,7 +7,7 @@ service Portfolio {
 }
 
 message ApplyOrderRequest {
-  string order_id   = 1;   // chiave di idempotenza: un ordine modifica il portafoglio al massimo una volta
+  string order_id   = 1;   // chiave di idempotenza
   string email      = 2;
   string symbol     = 3;
   string side       = 4;   // "BUY" o "SELL"
@@ -17,7 +17,8 @@ message ApplyOrderRequest {
 }
 
 message ApplyOrderReply {
-  string status         = 1;   // "APPLIED"
-  string executed_price = 2;   // prezzo effettivamente usato
-  string price_date     = 3;
+  string status         = 1;   // "APPLIED" o "REJECTED"
+  string executed_price = 2;   // prezzo effettivamente usato, 4 decimali
+  string price_date     = 3;   // data del prezzo usato, YYYY-MM-DD
+  string reason         = 4;   // se REJECTED: INSUFFICIENT_CASH, INSUFFICIENT_QUANTITY, NO_PORTFOLIO
 }

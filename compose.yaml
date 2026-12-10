@@ -1,0 +1,166 @@
+name: dsbd-hw1
+
+# Networks: "backend" is where the services talk to each other;
+# every database sits on its own network, reachable only by its service.
+networks:
+  backend:
+  users-db-net:
+  portfolio-db-net:
+  orders-db-net:
+
+volumes:
+  users-db-data:
+  portfolio-db-data:
+  orders-db-data:
+
+services:
+  # ------------------------------------------------------------------ users
+  users-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: users
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: users
+    volumes:
+      - users-db-data:/var/lib/postgresql/data
+    networks: [users-db-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U users -d users"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: on-failure
+
+  users:
+    build: ./users
+    image: dsbd-hw1/users
+    environment:
+      DATABASE_URL: postgresql+psycopg2://users:${POSTGRES_PASSWORD:?set it in .env}@users-db:5432/users
+    depends_on:
+      users-db:
+        condition: service_healthy
+    networks: [users-db-net, backend]
+    ports:
+      - "8001:8001"
+    healthcheck:
+      # python:3.11-slim has no curl
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    restart: on-failure
+
+  # -------------------------------------------------------------- portfolio
+  portfolio-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: portfolio
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: portfolio
+    volumes:
+      - portfolio-db-data:/var/lib/postgresql/data
+    networks: [portfolio-db-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U portfolio -d portfolio"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: on-failure
+
+  portfolio:
+    build:
+      context: .                      # the root: the image needs proto/
+      dockerfile: portfolio/Dockerfile
+    image: dsbd-hw1/portfolio
+    environment:
+      DATABASE_URL: postgresql+psycopg://portfolio:${POSTGRES_PASSWORD:?set it in .env}@portfolio-db:5432/portfolio
+      USERS_URL: http://users:8001
+      GRPC_PORT: "50051"
+      CALL_TIMEOUT: ${CALL_TIMEOUT:-2}
+      CALL_ATTEMPTS: ${CALL_ATTEMPTS:-3}
+      PAUSE: ${PAUSE:-0.5}
+      REPLY_DELAY: ${PORTFOLIO_REPLY_DELAY:-0}
+    depends_on:
+      portfolio-db:
+        condition: service_healthy
+      users:
+        condition: service_healthy
+    networks: [portfolio-db-net, backend]
+    ports:
+      - "8004:8004"                   # REST
+      - "50051:50051"                 # gRPC (published to try it from the host)
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8004/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    restart: on-failure
+
+  # ------------------------------------------------------------ market-data
+  # FAKE with the same contract as the real service (CONTRACT.md, section 3).
+  # When the real market-data is ready: build: ./market-data and remove ./fakes/market-data.
+  market-data:
+    build: ./fakes/market-data
+    image: dsbd-hw1/fake-market-data
+    environment:
+      REPLY_DELAY: ${MARKET_DATA_REPLY_DELAY:-0}
+    networks: [backend]
+    ports:
+      - "8002:8002"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    restart: on-failure
+
+  # ----------------------------------------------------------------- orders
+  orders-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: orders
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: orders
+    volumes:
+      - orders-db-data:/var/lib/postgresql/data
+    networks: [orders-db-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orders -d orders"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: on-failure
+
+  orders:
+    build:
+      context: .                      # the root: the image needs proto/
+      dockerfile: orders/Dockerfile
+    image: dsbd-hw1/orders
+    environment:
+      DATABASE_URL: postgresql+psycopg://orders:${POSTGRES_PASSWORD:?set it in .env}@orders-db:5432/orders
+      MARKET_DATA_URL: http://market-data:8002
+      PORTFOLIO_GRPC: portfolio:50051
+      CALL_TIMEOUT: ${CALL_TIMEOUT:-2}
+      CALL_ATTEMPTS: ${CALL_ATTEMPTS:-3}
+      PAUSE: ${PAUSE:-0.5}
+      REPLY_DELAY: ${ORDERS_REPLY_DELAY:-0}
+    depends_on:
+      orders-db:
+        condition: service_healthy
+      market-data:
+        condition: service_healthy
+      portfolio:
+        condition: service_healthy
+    networks: [orders-db-net, backend]
+    ports:
+      - "8003:8003"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8003/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    restart: on-failure

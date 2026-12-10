@@ -69,13 +69,18 @@ message ApplyOrderRequest {
 }
 
 message ApplyOrderReply {
-  string status         = 1;   // "APPLIED"
-  string executed_price = 2;   // prezzo effettivamente usato
-  string price_date     = 3;
+  string status         = 1;   // "APPLIED" o "REJECTED"
+  string executed_price = 2;   // prezzo effettivamente usato, 4 decimali (es. "101.2500")
+  string price_date     = 3;   // data del prezzo usato, YYYY-MM-DD
+  string reason         = 4;   // se REJECTED: INSUFFICIENT_CASH, INSUFFICIENT_QUANTITY, NO_PORTFOLIO
 }
 ```
 
-Esiti gRPC: `OK` applicato (anche se è la ripetizione di un ordine già applicato: stessa risposta); `NOT_FOUND` utente senza portafoglio; `FAILED_PRECONDITION` cash o quantità non bastano; `INVALID_ARGUMENT` campi non validi; `UNAVAILABLE` / `DEADLINE_EXCEEDED` problemi di rete (orders ritenta con lo stesso `order_id`).
+Esiti: gli **esiti di dominio** stanno nella risposta, come negli esempi del prof (un ordine rifiutato non è un errore di chiamata).
+- `status = "APPLIED"`: ordine applicato. Se lo stesso `order_id` ritorna, la risposta è identica (stesso prezzo e data) e il portafoglio non cambia.
+- `status = "REJECTED"` con `reason`: `INSUFFICIENT_CASH`, `INSUFFICIENT_QUANTITY` o `NO_PORTFOLIO` (utente senza portafoglio).
+
+Gli **status gRPC** restano per i problemi veri: `INVALID_ARGUMENT` (campi non validi), `UNAVAILABLE` (servizio irraggiungibile: ritentato dal canale, con lo stesso `order_id`) e `DEADLINE_EXCEEDED` (esito incerto: orders risponde `503` e il client ripete con la stessa `Idempotency-Key`).
 
 ## 5. orders (Pierpaolo)
 
@@ -90,6 +95,6 @@ Un ordine è `REJECTED` se: cash o quantità non bastano, oppure per il simbolo 
 ## 6. Decisioni da prendere insieme
 
 - [ ] **Cancellazione di un utente:** che cosa succede al suo portafoglio?
-- [ ] Chi controlla che l'utente esista per un ordine: proposta, solo portfolio (orders riceve `NOT_FOUND`).
+- [ ] Chi controlla che l'utente esista per un ordine: proposta, solo portfolio (orders riceve `REJECTED` con motivo `NO_PORTFOLIO`).
 - [ ] Prezzo "vecchio" (weekend).
 
