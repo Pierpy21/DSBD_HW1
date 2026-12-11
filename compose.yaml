@@ -8,14 +8,12 @@ networks:
   market-data-db-net:
   portfolio-db-net:
   orders-db-net:
-  market-data-db-net:
 
 volumes:
   users-db-data:
   market-data-db-data:
   portfolio-db-data:
   orders-db-data:
-  market-data-db-data:
 
 services:
   # ------------------------------------------------------------------ users
