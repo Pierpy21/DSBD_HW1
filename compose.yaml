@@ -5,11 +5,13 @@ name: dsbd-hw1
 networks:
   backend:
   users-db-net:
+  market-data-db-net:
   portfolio-db-net:
   orders-db-net:
 
 volumes:
   users-db-data:
+  market-data-db-data:
   portfolio-db-data:
   orders-db-data:
 
@@ -99,14 +101,39 @@ services:
     restart: on-failure
 
   # ------------------------------------------------------------ market-data
-  # FAKE with the same contract as the real service (CONTRACT.md, section 3).
-  # When the real market-data is ready: build: ./market-data and remove ./fakes/market-data.
-  market-data:
-    build: ./fakes/market-data
-    image: dsbd-hw1/fake-market-data
+  market-data-db:
+    image: postgres:16-alpine
     environment:
+      POSTGRES_USER: market_data
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: market_data
+    volumes:
+      - market-data-db-data:/var/lib/postgresql/data
+    networks: [market-data-db-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U market_data -d market_data"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: on-failure
+
+  market-data:
+    build: ./market-data
+    image: dsbd-hw1/market-data
+    environment:
+      DATABASE_URL: postgresql+psycopg2://market_data:${POSTGRES_PASSWORD:?set it in .env}@market-data-db:5432/market_data
+      USERS_URL: http://users:8001
+      CALL_TIMEOUT: ${CALL_TIMEOUT:-2}
+      CALL_ATTEMPTS: ${CALL_ATTEMPTS:-3}
+      PAUSE: ${PAUSE:-0.5}
       REPLY_DELAY: ${MARKET_DATA_REPLY_DELAY:-0}
-    networks: [backend]
+      REFRESH_INTERVAL: ${REFRESH_INTERVAL:-86400}
+    depends_on:
+      market-data-db:
+        condition: service_healthy
+      users:
+        condition: service_healthy
+    networks: [market-data-db-net, backend]
     ports:
       - "8002:8002"
     healthcheck:
