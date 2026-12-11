@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import models
-from app.clients import market_data, portfolio
+from app.clients import market_data, portfolio, users
 from app.config import REPLY_DELAY
 from app.db import Base, engine, get_session
 from app.models import Order
@@ -84,13 +84,25 @@ def create_order(
     # chiamate remote: la connessione al database non resta occupata
     session.close()
 
-    # prezzo: ultima chiusura da market-data
+    # L'utente deve esistere ancora: se è stato cancellato, i suoi dati restano (storico) ma non
+    # si accettano nuovi ordini. Il controllo sta dopo la history: un retry di un ordine già
+    # registrato continua a ricevere la stessa risposta.
     try:
-        latest = market_data.get_latest(symbol, request_id)
-    except market_data.MarketDataUnavailableError as err:
+        known_user = users.user_exists(email, request_id)
+    except users.UsersUnavailableError as err:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(err))
 
-    if latest is None:
+    # prezzo: ultima chiusura da market-data
+    latest = None
+    if known_user:
+        try:
+            latest = market_data.get_latest(symbol, request_id)
+        except market_data.MarketDataUnavailableError as err:
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(err))
+
+    if not known_user:
+        reply = portfolio.ApplyReply("REJECTED", "USER_NOT_FOUND", None, None)
+    elif latest is None:
         reply = portfolio.ApplyReply("REJECTED", "NO_PRICE", None, None)    # nessun prezzo: rifiutato
     else:
         price, price_date = latest

@@ -1,6 +1,7 @@
 import os
 
 DATABASE_URL = os.environ["DATABASE_URL"]   # obbligatoria
+USERS_URL = os.environ.get("USERS_URL", "http://users:8001")
 MARKET_DATA_URL = os.environ.get("MARKET_DATA_URL", "http://market-data:8002")
 PORTFOLIO_GRPC = os.environ.get("PORTFOLIO_GRPC", "portfolio:50051")
 

@@ -94,7 +94,7 @@ Un ordine è `REJECTED` se: cash o quantità non bastano, oppure per il simbolo 
 
 ## 6. Decisioni da prendere insieme
 
-- [ ] **Cancellazione di un utente:** che cosa succede al suo portafoglio?
+- [x] **Cancellazione di un utente:** nessuna cascata. Portafoglio, posizioni e storico ordini restano (sono dati finanziari). `orders` controlla con `GET /users/{email}` che l'utente esista ancora: se è stato cancellato il nuovo ordine è `REJECTED` con motivo `USER_NOT_FOUND`, mentre il retry di un ordine già registrato restituisce lo stesso risultato. L'`order_id` inviato a portfolio è `<email>:<Idempotency-Key>`.
 - [ ] Chi controlla che l'utente esista per un ordine: proposta, solo portfolio (orders riceve `REJECTED` con motivo `NO_PORTFOLIO`).
 - [ ] Prezzo "vecchio" (weekend).
 
